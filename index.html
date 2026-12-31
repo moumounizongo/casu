@@ -35,6 +35,7 @@ progress{width:100%;accent-color:var(--bleu)}
 .note{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 22px;background:var(--bleu);color:#fff;border-radius:10px;padding:16px 18px;margin:14px 0}
 .note b{font:700 3rem/1 Rockwell,'Roboto Slab',Georgia,serif}.note span{font-size:1.2rem}
 #img{width:100%;display:block;border:1px solid var(--bord);margin:14px 0 6px}
+#mn{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:baseline;background:#fff;border-bottom:2px solid var(--bord);padding:8px 0;margin-bottom:12px}#mn b{font-size:1.5rem;font-variant-numeric:tabular-nums}#mn.fin{color:var(--faux);border-color:var(--faux)}
 .q{border-top:1px solid var(--bord);padding:14px 0}.q p{margin:4px 0 0}
 </style>
 </head>
@@ -45,6 +46,8 @@ progress{width:100%;accent-color:var(--bleu)}
 {
 const NUM='22673500259',NUM_AFF='+226 73 50 02 59',PROF=location.href.split('#')[0];
 const L='ABCD';
+// durée du QCM en minutes : modifier seulement ce nombre
+const DUREE=10;
 // [question, réponse A, B, C, D]
 const Q=[["La limite de f en x₀ n’a de sens que si…","x₀ appartient toujours à l’ensemble de définition","f est définie en x₀, ou x₀ est une borne d’un intervalle où f est définie","f est dérivable en x₀","f(x₀) = 0"],
 ["Si x₀ ∈ Df et si f admet une limite finie ℓ en x₀, alors…","ℓ = 0","ℓ = x₀","ℓ peut être différente de f(x₀)","ℓ = f(x₀)"],
@@ -80,32 +83,45 @@ const K='qcm-limites-v2',m=document.getElementById('m'),$=i=>document.getElement
 let s={n:'',r:[]},sel=null;
 try{s=JSON.parse(localStorage.getItem(K))||s}catch(e){}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(s))}catch(e){}};
-const code=()=>{const x='r'+s.r.map(j=>L[j]).join('')+'-'+Math.floor(s.t/60000).toString(36)+'-'+[...new TextEncoder().encode(s.n)].map(o=>o.toString(16).padStart(2,'0')).join('')+(s.w?'-t'+s.w:'');return x+'-'+ctrl(x)};
+const code=()=>{const x='r'+s.r.map(j=>L[j]||'X').join('')+'-'+Math.floor(s.t/60000).toString(36)+'-'+[...new TextEncoder().encode(s.n)].map(o=>o.toString(16).padStart(2,'0')).join('')+(s.w?'-t'+s.w:'');return x+'-'+ctrl(x)};
 // numéro local (8 chiffres) : indicatif 226 ajouté ; autre pays : + ou 00 devant
 const numero=t=>{t=t.trim();const c=t.replace(/\D/g,'');if(/^(\+|00)/.test(t)){const x=c.replace(/^00/,'');return x.length>=9&&x.length<=15&&!(x.startsWith('226')&&x.length!==11)?x:null}return c.length===8?'226'+c:/^226\d{8}$/.test(c)?c:null};
 function accueil(){
  m.innerHTML=`<h1>Limites et continuité&nbsp;: QCM de cours</h1>
  <p>Terminale D. 25 questions, sans calculs, une seule réponse par question. Une réponse validée ne peut plus être changée.</p>
- <p>À la fin, tu envoies tes réponses au professeur par WhatsApp. Il valide ton résultat et te renvoie un lien avec ta note et le corrigé. Tu pourras alors réessayer le QCM.</p>
+ <p><b>Tu as ${DUREE} minutes.</b> Le temps démarre dès que tu commences et ne s’arrête pas, même si tu fermes la page. À la fin du temps, le QCM se bloque : seules les réponses validées comptent.</p>
+ <p>Ensuite, tu envoies tes réponses au professeur par WhatsApp. Il valide ton résultat et te renvoie un lien avec ta note et le corrigé. Tu pourras alors réessayer le QCM.</p>
  <label for="n">Nom et prénom</label><input id="n" autocomplete="name" maxlength="50"><label for="w">Numéro WhatsApp</label><input id="w" type="tel" inputmode="tel" autocomplete="tel" maxlength="22" aria-describedby="wh"><p id="wh" style="margin:6px 0 0;font-size:.95rem">Ton corrigé arrivera sur ce numéro. Hors du Burkina Faso, commence par + et l’indicatif du pays.</p><p class="ko" id="e" role="alert"></p><button class="p" id="go">Commencer</button>`;
  $('n').value=s.d||'';$('w').value=s.wd||'';
  $('n').oninput=$('w').oninput=()=>{s.d=$('n').value;s.wd=$('w').value;save()};
- $('go').onclick=()=>{const v=$('n').value.trim();if(v.length<3){$('e').textContent='Écris ton nom et ton prénom.';return}const w=numero($('w').value);if(!w){$('e').textContent='Vérifie ton numéro WhatsApp : 8 chiffres, ou + et l’indicatif pour un autre pays.';return}s={n:v,w,r:[]};save();question()};
+ $('go').onclick=()=>{const v=$('n').value.trim();if(v.length<3){$('e').textContent='Écris ton nom et ton prénom.';return}const w=numero($('w').value);if(!w){$('e').textContent='Vérifie ton numéro WhatsApp : 8 chiffres, ou + et l’indicatif pour un autre pays.';return}s={n:v,w,r:[],f:Date.now()+DUREE*60000};save();question();scrollTo(0,0)};
 }
+const reste=()=>s.f-Date.now();
+function bloquer(){while(s.r.length<25)s.r.push(-1);s.x=1;s.t=s.f;save();fin();scrollTo(0,0)}
+function tic(){
+ const e=$('mn');if(!e)return;const t=reste();if(t<=0)return bloquer();
+ const x=Math.ceil(t/1000);e.lastElementChild.textContent=Math.floor(x/60)+':'+String(x%60).padStart(2,'0');
+ if(x<=60&&!e.classList.contains('fin')){e.classList.add('fin');e.firstElementChild.textContent='Dernière minute';}
+}
+setInterval(tic,250);document.addEventListener('visibilitychange',tic);
 function question(){
  const i=s.r.length;if(i>=25)return fin();sel=null;
- m.innerHTML=`<progress max="25" value="${i}" aria-label="Avancement"></progress><p>Question ${i+1} sur 25</p><p><b>${Q[i][0]}</b></p>${L.split('').map((l,j)=>`<button data-j="${j}" aria-pressed="false">${l}. ${Q[i][j+1]}</button>`).join('')}<button class="p" id="v" disabled style="margin-top:20px">Valider</button>`;
+ if(!s.f){s.f=Date.now()+DUREE*60000;save()}
+ if(reste()<=0)return bloquer();
+ m.innerHTML=`<div id="mn"><span role="status">Temps restant</span><b></b></div><progress max="25" value="${i}" aria-label="Avancement"></progress><p>Question ${i+1} sur 25</p><p><b>${Q[i][0]}</b></p>${L.split('').map((l,j)=>`<button data-j="${j}" aria-pressed="false">${l}. ${Q[i][j+1]}</button>`).join('')}<button class="p" id="v" disabled style="margin-top:20px">Valider</button>`;
  const bs=m.querySelectorAll('[data-j]');
  bs.forEach(b=>b.onclick=()=>{sel=+b.dataset.j;bs.forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});$('v').disabled=false});
- $('v').onclick=()=>{if(sel===null)return;s.r.push(sel);if(s.r.length===25)s.t=Date.now();save();question();scrollTo(0,0)};
+ tic();
+ $('v').onclick=()=>{if(sel===null)return;if(reste()<=0)return bloquer();s.r.push(sel);if(s.r.length===25)s.t=Date.now();save();question();scrollTo(0,0)};
 }
 function recommencer(){s={n:'',r:[],d:s.n||s.d||'',wd:s.w?'+'+s.w:s.wd||''};save();history.replaceState(null,'',PROF);accueil();scrollTo(0,0)}
 function fin(){
  if(s.c){m.innerHTML=`<h1>Ton corrigé est arrivé</h1><p>Tu as terminé cet essai et le professeur t’a envoyé ta correction. Tu peux maintenant réessayer le QCM.</p><button class="p" id="re">Réessayer le QCM</button>`;$('re').onclick=recommencer;return}
  if(!s.t){s.t=Date.now();save()}
- const msg='Bonjour Professeur, j’ai terminé le QCM « Limites et continuité ».\nÉlève : '+s.n+'\n\nMes réponses (lien réservé au professeur) :\n'+PROF+'#'+code();
- m.innerHTML=`<h1>C’est terminé, ${esc(s.n)} !</h1>
- <p>Envoie maintenant tes réponses au professeur. WhatsApp s’ouvre avec un message déjà écrit : ne le modifie pas, appuie sur envoyer.</p>
+ const vide=s.r.filter(r=>r<0).length;
+ const msg='Bonjour Professeur, j’ai terminé le QCM « Limites et continuité ».\nÉlève : '+s.n+(s.x?'\nTemps écoulé : '+vide+' question'+(vide>1?'s':'')+' sans réponse':'')+'\n\nMes réponses (lien réservé au professeur) :\n'+PROF+'#'+code();
+ m.innerHTML=`<h1>${s.x?'Temps écoulé':'C’est terminé'}, ${esc(s.n)} !</h1>
+ ${s.x?`<p><b>Le QCM est bloqué.</b> Tu as validé ${25-vide} réponse${25-vide>1?'s':''} sur 25.</p>`:''}<p>Envoie maintenant tes réponses au professeur. WhatsApp s’ouvre avec un message déjà écrit : ne le modifie pas, appuie sur envoyer.</p>
  <a class="b" id="wa" href="https://wa.me/${NUM}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Envoyer mes réponses par WhatsApp</a>
  <button class="s" id="cp">Copier le message</button><p id="et" role="status" style="margin-top:10px"></p>
  <textarea id="tx" readonly rows="6" aria-label="Message à envoyer" hidden></textarea>
@@ -136,7 +152,7 @@ function lireRetour(h){
   return{d,k:[...k].map(c=>L.indexOf(c)),a:String(a)}}catch(e){return null}
 }
 const compte=d=>{const sc=d.r.filter((r,i)=>r===P[i]).length;return[sc,String(sc*20/25).replace('.',',')]};
-const corrige=(d,tu)=>Q.map((q,i)=>{const ok=d.r[i]===P[i];return`<div class="q"><b>${i+1}. ${q[0]}</b><p class="${ok?'ok':'ko'}">${ok?'Juste':'Faux'}, ${tu?'ta réponse':'réponse'} ${L[d.r[i]]} : ${q[d.r[i]+1]}</p>${ok?'':`<p class="ok">Bonne réponse ${L[P[i]]} : ${q[P[i]+1]}</p>`}</div>`}).join('');
+const corrige=(d,tu)=>Q.map((q,i)=>{const ok=d.r[i]===P[i];return`<div class="q"><b>${i+1}. ${q[0]}</b><p class="${ok?'ok':'ko'}">${d.r[i]<0?'Sans réponse':`${ok?'Juste':'Faux'}, ${tu?'ta réponse':'réponse'} ${L[d.r[i]]} : ${q[d.r[i]+1]}`}</p>${ok?'':`<p class="ok">Bonne réponse ${L[P[i]]} : ${q[P[i]+1]}</p>`}</div>`}).join('');
 const enregistrer=(cv,n)=>{const a=document.createElement('a');a.href=cv.toDataURL('image/png');a.download='resultat-'+(n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'-')||'eleve')+'.png';document.body.append(a);a.click();a.remove()};
 async function resultat(v){
  const sauf=P;P=v.k;const d=v.d,[sc,note]=compte(d);
@@ -167,7 +183,7 @@ async function verrou(suite){
 }
 const lire=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return{}}},ecrire=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 function decoder(t){
- const x=/r([ABCD]{25})-([0-9a-z]+)-((?:[0-9a-f]{2})+)(?:-t(\d{9,15}))?-([0-9a-z]{2})(?![0-9a-z])/.exec(t||'');if(!x)return null;
+ const x=/r([ABCDX]{25})-([0-9a-z]+)-((?:[0-9a-f]{2})+)(?:-t(\d{9,15}))?-([0-9a-z]{2})(?![0-9a-z])/.exec(t||'');if(!x)return null;
  if(ctrl(x[0].slice(0,-3))!==x[5])return null;
  return{id:x[0],w:x[4]||'',r:[...x[1]].map(c=>L.indexOf(c)),t:parseInt(x[2],36)*60000,n:new TextDecoder().decode(Uint8Array.from(x[3].match(/../g),h=>parseInt(h,16)))};
 }
@@ -187,7 +203,7 @@ function image(d,sc,note,app){
  const cw=(W-164)/5,ch=120;
  for(let i=0;i<25;i++){const x=50+(i%5)*(cw+16),y=655+Math.floor(i/5)*136,ok=d.r[i]===P[i],k=ok?'#157347':'#b3261e';
   c.fillStyle=ok?'#e3f4ea':'#fbe4e2';c.fillRect(x,y,cw,ch);c.strokeStyle=k;c.lineWidth=4;c.strokeRect(x+2,y+2,cw-4,ch-4);
-  c.fillStyle=N;c.font='26px '+U;c.fillText('Q'+(i+1),x+16,y+38);c.font='bold 52px '+U;c.fillText(L[d.r[i]],x+18,y+100);
+  c.fillStyle=N;c.font='26px '+U;c.fillText('Q'+(i+1),x+16,y+38);c.font='bold 52px '+U;c.fillText(L[d.r[i]]||'–',x+18,y+100);
   c.lineWidth=9;c.lineCap='round';c.beginPath();const X=x+cw-48,Y=y+74;
   if(ok){c.moveTo(X-20,Y);c.lineTo(X-5,Y+16);c.lineTo(X+22,Y-18)}else{c.moveTo(X-17,Y-17);c.lineTo(X+17,Y+17);c.moveTo(X+17,Y-17);c.lineTo(X-17,Y+17)}c.stroke()}
  if(lg.length){c.fillStyle=N;c.font='bold 32px '+U;c.fillText('Appréciation',50,1385);c.font='32px '+U;lg.forEach((l,i)=>c.fillText(l,50,1431+i*44))}
@@ -202,7 +218,7 @@ function attente(err){
 function montrer(d){
  const [sc,note]=compte(d),K='casu-'+d.id,D=new Date(d.t);let v=lire(K);
  m.innerHTML=`<h1>${esc(d.n)}</h1><p>QCM limites et continuité, terminé le ${D.toLocaleDateString('fr-FR')} à ${D.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}${d.w?'<br>WhatsApp : '+telAff(d.w):''}</p>
- <div class="note"><b>${note} / 20</b><span>${sc} bonnes réponses sur 25</span></div>
+ <div class="note"><b>${note} / 20</b><span>${sc} bonnes réponses sur 25${(z=>z?`, ${z} sans réponse`:'')(d.r.filter(r=>r<0).length)}</span></div>
  <label for="ap">Appréciation (facultatif)</label><textarea id="ap" rows="2" maxlength="300"></textarea>
  <button class="p" id="va">Valider le résultat</button>
  <section id="en" hidden><h2>Résultat validé</h2><p>L’élève reçoit un seul lien. Il y trouve sa note, votre appréciation, l’image et le corrigé. Sa discussion WhatsApp s’ouvre avec le message déjà écrit : il ne reste qu’à appuyer sur la flèche d’envoi.</p>
@@ -237,7 +253,7 @@ const route=()=>{
  const h=location.hash;
  if(/^#v/.test(h)){const v=lireRetour(h);if(v)return resultat(v);m.innerHTML='<h1>Lien incomplet</h1><p>Demande au professeur de te renvoyer le lien de ton résultat.</p>';return}
  if(h==='#professeur')return verrou(()=>attente());
- if(/^#r[ABCD]/.test(h)){const d=decoder(h);return verrou(()=>d?montrer(d):attente('Le lien est incomplet. Collez le message entier de l’élève.'))}
+ if(/^#r[ABCDX]/.test(h)){const d=decoder(h);return verrou(()=>d?montrer(d):attente('Le lien est incomplet. Collez le message entier de l’élève.'))}
  s.n?question():accueil();
 };
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
