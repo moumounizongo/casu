@@ -205,10 +205,11 @@ function montrer(d){
  <div class="note"><b>${note} / 20</b><span>${sc} bonnes réponses sur 25</span></div>
  <label for="ap">Appréciation (facultatif)</label><textarea id="ap" rows="2" maxlength="300"></textarea>
  <button class="p" id="va">Valider le résultat</button>
- <section id="en" hidden><h2>Résultat validé</h2><p>L’élève reçoit un seul lien. Il y trouve sa note, votre appréciation, l’image et le corrigé.${d.w?' La discussion de l’élève s’ouvre avec le message déjà écrit : il ne reste qu’à appuyer sur la flèche d’envoi.':' Dans WhatsApp, choisissez sa discussion.'}</p>
+ <section id="en" hidden><h2>Résultat validé</h2><p>L’élève reçoit un seul lien. Il y trouve sa note, votre appréciation, l’image et le corrigé. Sa discussion WhatsApp s’ouvre avec le message déjà écrit : il ne reste qu’à appuyer sur la flèche d’envoi.</p>
+ <label for="nw">Numéro WhatsApp de l’élève</label><input id="nw" type="tel" inputmode="tel" autocomplete="off" maxlength="22"><p id="ne" role="status" style="margin:6px 0 0;font-size:.95rem"></p>
  <a class="b" id="wa" target="_blank" rel="noopener">Envoyer à ${esc(d.n)}</a>
  <a class="b s" id="vu" target="_blank" rel="noopener" style="background:#fff">Voir ce que l’élève recevra</a>
- <button class="s" id="cl">Copier le lien</button>${d.w?'<a class="b l" id="wx" target="_blank" rel="noopener" style="color:inherit;font-weight:400">Mauvais numéro ? Choisir une autre discussion</a>':''}<p id="et" role="status" style="margin-top:10px"></p>
+ <button class="s" id="cl">Copier le lien</button><a class="b l" id="wx" target="_blank" rel="noopener" style="color:inherit;font-weight:400">Choisir une autre discussion</a><p id="et" role="status" style="margin-top:10px"></p>
  <img id="img" alt="Image du résultat de l’élève"><button class="s" id="dl">Enregistrer l’image</button>
  <button class="l" id="mo">Modifier l’appréciation</button></section>
  <h2>Corrigé</h2>${corrige(d)}
@@ -219,7 +220,11 @@ function montrer(d){
   cv=image(d,sc,note,a);$('img').src=cv.toDataURL('image/png');
   const l=lienEleve(d,a);$('vu').href=l;
   const tx=encodeURIComponent('Bonjour '+d.n+', ton QCM « Limites et continuité » est validé.\n\nTa note, mon appréciation et le corrigé sont ici :\n'+l+'\n\nTu peux réessayer le QCM à partir de ce lien.\n\nCentre d’aide scolaire et universitaire (CASU)');
-  $('wa').href='https://wa.me/'+d.w+'?text='+tx;if($('wx'))$('wx').href='https://wa.me/?text='+tx;
+  $('wx').href='https://wa.me/?text='+tx;
+  // le bouton d'envoi n'est actif qu'avec un numéro valable : il ouvre toujours la bonne discussion
+  const maj=()=>{const t=$('nw').value,w=numero(t);if(w){$('wa').href='https://wa.me/'+w+'?text='+tx;$('wa').style.opacity=''}else{$('wa').removeAttribute('href');$('wa').style.opacity=.45}
+   $('ne').className=w||!t?'':'ko';$('ne').textContent=w?'Envoi au '+telAff(w)+'.':t?'Numéro incomplet : 8 chiffres, ou + et l’indicatif.':'L’élève n’a pas donné de numéro sur cette copie. Écrivez-le ici pour ouvrir sa discussion.'};
+  $('nw').value=v.w??(d.w?telAff(d.w):'');$('nw').oninput=()=>{v.w=$('nw').value;ecrire(K,v);maj()};maj();
   $('cl').onclick=async()=>{try{await navigator.clipboard.writeText(l);$('et').textContent='Lien copié.'}catch(x){$('et').textContent='Copie impossible. Utilisez le bouton WhatsApp.'}};
   $('va').hidden=true;$('ap').readOnly=true;$('en').hidden=false};
  $('va').onclick=valide;
